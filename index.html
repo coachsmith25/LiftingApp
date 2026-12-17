@@ -1,0 +1,1463 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>IronPulse | Weightlifting Tracker</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        amoled: '#000000',
+                        surface: '#111114',
+                        surfaceLight: '#1a1a1f',
+                        borderSubtle: '#26262e',
+                        electric: '#3b82f6',
+                        emeraldAccent: '#10b981',
+                        amberAccent: '#f59e0b'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* AMOLED & Mobile-First Optimizations */
+        * {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        input, textarea, select {
+            user-select: text;
+        }
+        html, body {
+            background-color: #000000;
+            color: #f4f4f5;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            overscroll-behavior-y: none;
+            height: 100%;
+        }
+        /* Hide scrollbars cleanly */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Haptic-style active press feedback */
+        .tap-active:active {
+            transform: scale(0.96);
+            transition: transform 0.08s ease;
+        }
+        /* Safe area padding for edge-to-edge displays */
+        .pb-safe {
+            padding-bottom: max(1rem, env(safe-area-inset-bottom));
+        }
+        .pt-safe {
+            padding-top: max(0.75rem, env(safe-area-inset-top));
+        }
+        /* Smooth slide-up modal animation */
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-slide-up {
+            animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.2s ease-out forwards;
+        }
+        /* Custom Checkbox */
+        .set-check:checked {
+            background-color: #10b981;
+            border-color: #10b981;
+        }
+        /* Number input arrows hidden */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+    </style>
+</head>
+<body class="bg-amoled text-zinc-100 flex flex-col min-h-screen overflow-x-hidden">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-amoled/90 backdrop-blur-md border-b border-borderSubtle pt-safe px-4 pb-3">
+        <div class="max-w-lg mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-emerald-400 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <i data-lucide="dumbbell" class="w-5 h-5 text-black stroke-[2.5]"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-extrabold tracking-tight leading-none">IronPulse</h1>
+                    <p id="headerSubtitle" class="text-[11px] text-zinc-400 font-medium mt-0.5">Galaxy S26 Ultra Edition</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <!-- Unit Toggle (lbs / kg) -->
+                <button id="unitToggleBtn" onclick="toggleUnit()" class="tap-active px-3 py-1.5 rounded-xl bg-surfaceLight border border-borderSubtle text-xs font-bold tracking-wide text-blue-400 flex items-center gap-1">
+                    <span id="unitLabel">LBS</span>
+                </button>
+                <!-- Settings / Reset Data Button -->
+                <button onclick="openSettingsModal()" class="tap-active p-2 rounded-xl bg-surfaceLight border border-borderSubtle text-zinc-300 hover:text-white" aria-label="Settings">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main id="mainContent" class="flex-1 w-full max-w-lg mx-auto px-4 pt-4 pb-36 overflow-y-auto no-scrollbar">
+        <!-- Dynamically rendered view -->
+    </main>
+
+    <!-- Floating Live Rest Timer Bar -->
+    <div id="restTimerBar" class="hidden fixed bottom-[84px] left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-lg z-40">
+        <div class="bg-surface/95 backdrop-blur-lg border border-blue-500/40 rounded-2xl p-3 shadow-2xl shadow-blue-500/10 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse" id="timerPulseDot"></div>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Rest Timer</span>
+                    <span id="timerDisplay" class="text-xl font-extrabold tabular-nums text-white ml-1">01:30</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="adjustTimer(-15)" class="tap-active px-2.5 py-1.5 rounded-lg bg-surfaceLight text-xs font-bold text-zinc-300">-15s</button>
+                    <button onclick="adjustTimer(15)" class="tap-active px-2.5 py-1.5 rounded-lg bg-surfaceLight text-xs font-bold text-zinc-300">+15s</button>
+                    <button id="timerPlayPauseBtn" onclick="toggleTimerPause()" class="tap-active p-2 rounded-lg bg-blue-600 text-white">
+                        <i data-lucide="pause" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="stopTimer()" class="tap-active p-2 rounded-lg bg-surfaceLight text-zinc-400 hover:text-red-400">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+            <!-- Progress Bar -->
+            <div class="w-full h-1.5 bg-surfaceLight rounded-full overflow-hidden">
+                <div id="timerProgressBar" class="h-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-300" style="width: 100%"></div>
+            </div>
+            <!-- Quick Presets -->
+            <div class="flex items-center justify-between gap-1.5">
+                <button onclick="startTimer(60)" class="tap-active flex-1 py-1 rounded-lg bg-amoled/60 border border-borderSubtle text-[11px] font-semibold text-zinc-300">60s</button>
+                <button onclick="startTimer(90)" class="tap-active flex-1 py-1 rounded-lg bg-amoled/60 border border-borderSubtle text-[11px] font-semibold text-zinc-300">90s</button>
+                <button onclick="startTimer(120)" class="tap-active flex-1 py-1 rounded-lg bg-amoled/60 border border-borderSubtle text-[11px] font-semibold text-zinc-300">120s</button>
+                <button onclick="startTimer(180)" class="tap-active flex-1 py-1 rounded-lg bg-amoled/60 border border-borderSubtle text-[11px] font-semibold text-zinc-300">180s</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Navigation Bar (Thumb-Friendly) -->
+    <nav class="fixed bottom-0 left-0 right-0 z-40 bg-amoled/95 backdrop-blur-xl border-t border-borderSubtle pb-safe">
+        <div class="max-w-lg mx-auto grid grid-cols-4 h-[72px] px-2 items-center">
+            <button onclick="switchTab('workout')" id="nav-workout" class="tap-active flex flex-col items-center justify-center gap-1 h-full text-blue-400">
+                <div class="nav-pill px-4 py-1 rounded-full bg-blue-500/15 transition-colors">
+                    <i data-lucide="zap" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-semibold">Workout</span>
+            </button>
+            <button onclick="switchTab('history')" id="nav-history" class="tap-active flex flex-col items-center justify-center gap-1 h-full text-zinc-500">
+                <div class="nav-pill px-4 py-1 rounded-full transition-colors">
+                    <i data-lucide="calendar-days" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-semibold">History</span>
+            </button>
+            <button onclick="switchTab('progress')" id="nav-progress" class="tap-active flex flex-col items-center justify-center gap-1 h-full text-zinc-500">
+                <div class="nav-pill px-4 py-1 rounded-full transition-colors">
+                    <i data-lucide="trending-up" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-semibold">Progress</span>
+            </button>
+            <button onclick="switchTab('exercises')" id="nav-exercises" class="tap-active flex flex-col items-center justify-center gap-1 h-full text-zinc-500">
+                <div class="nav-pill px-4 py-1 rounded-full transition-colors">
+                    <i data-lucide="list" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-semibold">Exercises</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Reusable Toast Notification -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+        <div id="toastInner" class="bg-emerald-500 text-black font-bold text-xs px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2">
+            <i data-lucide="trophy" class="w-4 h-4"></i>
+            <span id="toastText">New Personal Record!</span>
+        </div>
+    </div>
+
+    <!-- Modal Overlay Container -->
+    <div id="modalOverlay" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
+        <div id="modalContent" class="w-full max-w-lg bg-surface border-t sm:border border-borderSubtle rounded-t-3xl sm:rounded-3xl p-5 max-h-[85vh] overflow-y-auto no-scrollbar animate-slide-up pb-safe">
+            <!-- Dynamically injected modal content -->
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // DATA & STATE MANAGEMENT
+        // ==========================================
+        const STORAGE_KEY = 'ironpulse_s26_data_v1';
+
+        const DEFAULT_EXERCISES = [
+            { id: 'ex_bench', name: 'Barbell Bench Press', muscle: 'Chest', equipment: 'Barbell' },
+            { id: 'ex_incline_db', name: 'Incline Dumbbell Press', muscle: 'Chest', equipment: 'Dumbbell' },
+            { id: 'ex_squat', name: 'Barbell Back Squat', muscle: 'Legs', equipment: 'Barbell' },
+            { id: 'ex_deadlift', name: 'Conventional Deadlift', muscle: 'Back', equipment: 'Barbell' },
+            { id: 'ex_ohp', name: 'Overhead Press', muscle: 'Shoulders', equipment: 'Barbell' },
+            { id: 'ex_row', name: 'Barbell Bent-Over Row', muscle: 'Back', equipment: 'Barbell' },
+            { id: 'ex_pullup', name: 'Pull-Ups', muscle: 'Back', equipment: 'Bodyweight' },
+            { id: 'ex_leg_press', name: 'Leg Press', muscle: 'Legs', equipment: 'Machine' },
+            { id: 'ex_rdl', name: 'Romanian Deadlift', muscle: 'Legs', equipment: 'Barbell' },
+            { id: 'ex_lat_raise', name: 'Lateral Raises', muscle: 'Shoulders', equipment: 'Dumbbell' },
+            { id: 'ex_curl', name: 'Barbell Bicep Curl', muscle: 'Arms', equipment: 'Barbell' },
+            { id: 'ex_tricep_push', name: 'Tricep Rope Pushdown', muscle: 'Arms', equipment: 'Cable' },
+            { id: 'ex_leg_curl', name: 'Lying Leg Curl', muscle: 'Legs', equipment: 'Machine' },
+            { id: 'ex_cable_fly', name: 'Cable Chest Fly', muscle: 'Chest', equipment: 'Cable' },
+            { id: 'ex_calf_raise', name: 'Standing Calf Raise', muscle: 'Legs', equipment: 'Machine' }
+        ];
+
+        const WORKOUT_TEMPLATES = [
+            { id: 'tpl_push', name: 'Push Day', subtitle: 'Chest • Shoulders • Triceps', exercises: ['ex_bench', 'ex_incline_db', 'ex_ohp', 'ex_lat_raise', 'ex_tricep_push'] },
+            { id: 'tpl_pull', name: 'Pull Day', subtitle: 'Back • Biceps • Rear Delts', exercises: ['ex_deadlift', 'ex_row', 'ex_pullup', 'ex_curl'] },
+            { id: 'tpl_legs', name: 'Leg Day', subtitle: 'Quads • Hamstrings • Calves', exercises: ['ex_squat', 'ex_leg_press', 'ex_rdl', 'ex_leg_curl', 'ex_calf_raise'] },
+            { id: 'tpl_upper', name: 'Upper Body', subtitle: 'Chest • Back • Shoulders', exercises: ['ex_bench', 'ex_row', 'ex_ohp', 'ex_pullup', 'ex_cable_fly'] },
+            { id: 'tpl_lower', name: 'Lower Body', subtitle: 'Strength & Hypertrophy', exercises: ['ex_squat', 'ex_rdl', 'ex_leg_press', 'ex_calf_raise'] }
+        ];
+
+        function generateSampleHistory() {
+            const now = Date.now();
+            const day = 86400000;
+            return [
+                {
+                    id: 'w_sample_1',
+                    name: 'Push Day',
+                    date: now - 14 * day,
+                    durationSec: 3420,
+                    exercises: [
+                        { exerciseId: 'ex_bench', sets: [{ weight: 185, reps: 8, rpe: 8, done: true }, { weight: 195, reps: 6, rpe: 8.5, done: true }, { weight: 205, reps: 5, rpe: 9, done: true }] },
+                        { exerciseId: 'ex_ohp', sets: [{ weight: 115, reps: 8, rpe: 8, done: true }, { weight: 120, reps: 6, rpe: 9, done: true }] },
+                        { exerciseId: 'ex_incline_db', sets: [{ weight: 70, reps: 10, rpe: 8, done: true }, { weight: 75, reps: 8, rpe: 9, done: true }] }
+                    ]
+                },
+                {
+                    id: 'w_sample_2',
+                    name: 'Leg Day',
+                    date: now - 11 * day,
+                    durationSec: 3900,
+                    exercises: [
+                        { exerciseId: 'ex_squat', sets: [{ weight: 225, reps: 8, rpe: 7.5, done: true }, { weight: 245, reps: 6, rpe: 8.5, done: true }, { weight: 265, reps: 5, rpe: 9, done: true }] },
+                        { exerciseId: 'ex_leg_press', sets: [{ weight: 360, reps: 12, rpe: 8, done: true }, { weight: 400, reps: 10, rpe: 8.5, done: true }] }
+                    ]
+                },
+                {
+                    id: 'w_sample_3',
+                    name: 'Pull Day',
+                    date: now - 8 * day,
+                    durationSec: 3600,
+                    exercises: [
+                        { exerciseId: 'ex_deadlift', sets: [{ weight: 275, reps: 5, rpe: 8, done: true }, { weight: 315, reps: 5, rpe: 8.5, done: true }, { weight: 335, reps: 3, rpe: 9, done: true }] },
+                        { exerciseId: 'ex_row', sets: [{ weight: 155, reps: 10, rpe: 8, done: true }, { weight: 165, reps: 8, rpe: 8.5, done: true }] }
+                    ]
+                },
+                {
+                    id: 'w_sample_4',
+                    name: 'Push Day',
+                    date: now - 5 * day,
+                    durationSec: 3540,
+                    exercises: [
+                        { exerciseId: 'ex_bench', sets: [{ weight: 195, reps: 8, rpe: 8, done: true }, { weight: 205, reps: 6, rpe: 8.5, done: true }, { weight: 215, reps: 5, rpe: 9, done: true }] },
+                        { exerciseId: 'ex_ohp', sets: [{ weight: 120, reps: 8, rpe: 8, done: true }, { weight: 125, reps: 6, rpe: 9, done: true }] },
+                        { exerciseId: 'ex_incline_db', sets: [{ weight: 75, reps: 10, rpe: 8.5, done: true }, { weight: 80, reps: 8, rpe: 9, done: true }] }
+                    ]
+                },
+                {
+                    id: 'w_sample_5',
+                    name: 'Leg Day',
+                    date: now - 2 * day,
+                    durationSec: 4020,
+                    exercises: [
+                        { exerciseId: 'ex_squat', sets: [{ weight: 245, reps: 8, rpe: 8, done: true }, { weight: 265, reps: 6, rpe: 8.5, done: true }, { weight: 275, reps: 5, rpe: 9, done: true }] },
+                        { exerciseId: 'ex_rdl', sets: [{ weight: 185, reps: 10, rpe: 8, done: true }, { weight: 205, reps: 8, rpe: 8.5, done: true }] }
+                    ]
+                }
+            ];
+        }
+
+        let state = {
+            unit: 'lbs', // 'lbs' or 'kg'
+            activeTab: 'workout',
+            exercises: [...DEFAULT_EXERCISES],
+            history: [],
+            activeWorkout: null, // { id, name, startTime, exercises: [{ exerciseId, sets: [{ weight, reps, rpe, done, isPR }] }] }
+            selectedProgressExercise: 'ex_bench',
+            selectedChartMetric: 'e1rm', // 'e1rm', 'maxWeight', 'volume'
+            exerciseFilter: 'All',
+            exerciseSearch: ''
+        };
+
+        let timerInterval = null;
+        let timerSecondsLeft = 0;
+        let timerTotalSeconds = 90;
+        let timerPaused = false;
+        let workoutClockInterval = null;
+        let progressChartInstance = null;
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    state.unit = parsed.unit || 'lbs';
+                    state.exercises = parsed.exercises && parsed.exercises.length ? parsed.exercises : [...DEFAULT_EXERCISES];
+                    state.history = Array.isArray(parsed.history) ? parsed.history : [];
+                    state.activeWorkout = parsed.activeWorkout || null;
+                    state.selectedProgressExercise = parsed.selectedProgressExercise || 'ex_bench';
+                } else {
+                    state.history = generateSampleHistory();
+                    saveState();
+                }
+            } catch (e) {
+                state.history = generateSampleHistory();
+            }
+            document.getElementById('unitLabel').textContent = state.unit.toUpperCase();
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    unit: state.unit,
+                    exercises: state.exercises,
+                    history: state.history,
+                    activeWorkout: state.activeWorkout,
+                    selectedProgressExercise: state.selectedProgressExercise
+                }));
+            } catch (e) {
+                console.error('Failed to save state:', e);
+            }
+        }
+
+        // ==========================================
+        // HELPER MATH & FORMATTERS
+        // ==========================================
+        function calcE1RM(weight, reps) {
+            const w = parseFloat(weight) || 0;
+            const r = parseInt(reps, 10) || 0;
+            if (w <= 0 || r <= 0) return 0;
+            if (r === 1) return Math.round(w);
+            return Math.round(w * (1 + r / 30)); // Epley Formula
+        }
+
+        function formatWeight(lbsVal) {
+            const val = parseFloat(lbsVal) || 0;
+            if (state.unit === 'kg') {
+                return Math.round(val * 0.453592);
+            }
+            return Math.round(val);
+        }
+
+        function inputToStorageWeight(displayVal) {
+            const val = parseFloat(displayVal) || 0;
+            if (state.unit === 'kg') {
+                return Math.round(val / 0.453592);
+            }
+            return val;
+        }
+
+        function formatDuration(sec) {
+            const h = Math.floor(sec / 3600);
+            const m = Math.floor((sec % 3600) / 60);
+            const s = sec % 60;
+            if (h > 0) return `${h}h ${m}m`;
+            if (m > 0) return `${m}m ${s}s`;
+            return `${s}s`;
+        }
+
+        function formatTimer(sec) {
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function getExerciseName(id) {
+            const ex = state.exercises.find(e => e.id === id);
+            return ex ? ex.name : 'Unknown Exercise';
+        }
+
+        function getExerciseMuscle(id) {
+            const ex = state.exercises.find(e => e.id === id);
+            return ex ? ex.muscle : 'Other';
+        }
+
+        function getPreviousSets(exerciseId) {
+            for (const w of state.history) {
+                const found = w.exercises.find(e => e.exerciseId === exerciseId);
+                if (found && found.sets.length > 0) {
+                    return found.sets;
+                }
+            }
+            return [];
+        }
+
+        function getExerciseBestStats(exerciseId, excludeActive = true) {
+            let bestWeight = 0;
+            let bestE1RM = 0;
+            state.history.forEach(w => {
+                w.exercises.forEach(ex => {
+                    if (ex.exerciseId === exerciseId) {
+                        ex.sets.forEach(s => {
+                            if (s.done) {
+                                const wVal = parseFloat(s.weight) || 0;
+                                const e1 = calcE1RM(wVal, s.reps);
+                                if (wVal > bestWeight) bestWeight = wVal;
+                                if (e1 > bestE1RM) bestE1RM = e1;
+                            }
+                        });
+                    }
+                });
+            });
+            return { bestWeight, bestE1RM };
+        }
+
+        function showToast(text, type = 'success') {
+            const toast = document.getElementById('toast');
+            const inner = document.getElementById('toastInner');
+            const label = document.getElementById('toastText');
+            label.textContent = text;
+            if (type === 'pr') {
+                inner.className = 'bg-amber-400 text-black font-bold text-xs px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2';
+            } else if (type === 'info') {
+                inner.className = 'bg-blue-500 text-white font-bold text-xs px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2';
+            } else {
+                inner.className = 'bg-emerald-500 text-black font-bold text-xs px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2';
+            }
+            toast.classList.remove('opacity-0');
+            setTimeout(() => toast.classList.add('opacity-0'), 2400);
+        }
+
+        function toggleUnit() {
+            state.unit = state.unit === 'lbs' ? 'kg' : 'lbs';
+            document.getElementById('unitLabel').textContent = state.unit.toUpperCase();
+            saveState();
+            renderCurrentTab();
+            showToast(`Switched to ${state.unit.toUpperCase()}`, 'info');
+        }
+
+        // ==========================================
+        // NAVIGATION
+        // ==========================================
+        function switchTab(tab) {
+            state.activeTab = tab;
+            ['workout', 'history', 'progress', 'exercises'].forEach(t => {
+                const btn = document.getElementById(`nav-${t}`);
+                const pill = btn.querySelector('.nav-pill');
+                if (t === tab) {
+                    btn.classList.remove('text-zinc-500');
+                    btn.classList.add('text-blue-400');
+                    pill.classList.add('bg-blue-500/15');
+                } else {
+                    btn.classList.add('text-zinc-500');
+                    btn.classList.remove('text-blue-400');
+                    pill.classList.remove('bg-blue-500/15');
+                }
+            });
+            renderCurrentTab();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function renderCurrentTab() {
+            if (workoutClockInterval) {
+                clearInterval(workoutClockInterval);
+                workoutClockInterval = null;
+            }
+            const main = document.getElementById('mainContent');
+            if (state.activeTab === 'workout') renderWorkoutTab(main);
+            else if (state.activeTab === 'history') renderHistoryTab(main);
+            else if (state.activeTab === 'progress') renderProgressTab(main);
+            else if (state.activeTab === 'exercises') renderExercisesTab(main);
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // REST TIMER LOGIC
+        // ==========================================
+        function startTimer(seconds = 90) {
+            timerTotalSeconds = seconds;
+            timerSecondsLeft = seconds;
+            timerPaused = false;
+            document.getElementById('restTimerBar').classList.remove('hidden');
+            updateTimerUI();
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (!timerPaused) {
+                    timerSecondsLeft--;
+                    if (timerSecondsLeft <= 0) {
+                        stopTimer();
+                        showToast('Rest complete! Time to lift!', 'info');
+                    } else {
+                        updateTimerUI();
+                    }
+                }
+            }, 1000);
+        }
+
+        function adjustTimer(delta) {
+            timerSecondsLeft = Math.max(5, timerSecondsLeft + delta);
+            if (timerSecondsLeft > timerTotalSeconds) timerTotalSeconds = timerSecondsLeft;
+            updateTimerUI();
+        }
+
+        function toggleTimerPause() {
+            timerPaused = !timerPaused;
+            const btn = document.getElementById('timerPlayPauseBtn');
+            btn.innerHTML = timerPaused ? '<i data-lucide="play" class="w-4 h-4"></i>' : '<i data-lucide="pause" class="w-4 h-4"></i>';
+            document.getElementById('timerPulseDot').classList.toggle('animate-pulse', !timerPaused);
+            lucide.createIcons();
+        }
+
+        function stopTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = null;
+            document.getElementById('restTimerBar').classList.add('hidden');
+        }
+
+        function updateTimerUI() {
+            document.getElementById('timerDisplay').textContent = formatTimer(timerSecondsLeft);
+            const pct = timerTotalSeconds > 0 ? (timerSecondsLeft / timerTotalSeconds) * 100 : 0;
+            document.getElementById('timerProgressBar').style.width = `${Math.max(0, Math.min(100, pct))}%`;
+        }
+
+        // ==========================================
+        // TAB 1: WORKOUT LOGGER
+        // ==========================================
+        function renderWorkoutTab(container) {
+            if (!state.activeWorkout) {
+                container.innerHTML = `
+                    <div class="animate-fade-in space-y-5">
+                        <!-- Hero Start Card -->
+                        <div class="bg-gradient-to-br from-blue-600/20 via-surface to-surface border border-blue-500/30 rounded-3xl p-5">
+                            <div class="flex items-start justify-between mb-4">
+                                <div>
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-blue-400">Ready to train</span>
+                                    <h2 class="text-2xl font-extrabold mt-0.5">Start Session</h2>
+                                    <p class="text-xs text-zinc-400 mt-1">Track sets, reps, RPE & live rest times.</p>
+                                </div>
+                                <div class="w-11 h-11 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center">
+                                    <i data-lucide="flame" class="w-6 h-6 text-blue-400"></i>
+                                </div>
+                            </div>
+                            <button onclick="startEmptyWorkout()" class="tap-active w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2">
+                                <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+                                Start Empty Workout
+                            </button>
+                        </div>
+
+                        <!-- Quick Rest Timer Trigger -->
+                        <div class="flex items-center justify-between bg-surface border border-borderSubtle rounded-2xl p-3.5">
+                            <div class="flex items-center gap-2.5">
+                                <i data-lucide="timer" class="w-5 h-5 text-emerald-400"></i>
+                                <span class="text-sm font-semibold">Quick Rest Timer</span>
+                            </div>
+                            <div class="flex gap-1.5">
+                                <button onclick="startTimer(60)" class="tap-active px-2.5 py-1.5 rounded-xl bg-surfaceLight border border-borderSubtle text-xs font-bold">60s</button>
+                                <button onclick="startTimer(90)" class="tap-active px-2.5 py-1.5 rounded-xl bg-surfaceLight border border-borderSubtle text-xs font-bold">90s</button>
+                                <button onclick="startTimer(120)" class="tap-active px-2.5 py-1.5 rounded-xl bg-surfaceLight border border-borderSubtle text-xs font-bold">2m</button>
+                            </div>
+                        </div>
+
+                        <!-- Templates Section -->
+                        <div>
+                            <div class="flex items-center justify-between mb-3 px-1">
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Quick Templates</h3>
+                                <span class="text-[11px] text-zinc-500">Tap to begin</span>
+                            </div>
+                            <div class="grid grid-cols-1 gap-3">
+                                ${WORKOUT_TEMPLATES.map(tpl => `
+                                    <button onclick="startTemplateWorkout('${tpl.id}')" class="tap-active text-left bg-surface border border-borderSubtle hover:border-blue-500/40 rounded-2xl p-4 flex items-center justify-between transition-colors">
+                                        <div>
+                                            <h4 class="font-bold text-base text-white">${tpl.name}</h4>
+                                            <p class="text-xs text-zinc-400 mt-0.5">${tpl.subtitle}</p>
+                                            <p class="text-[11px] text-blue-400/90 font-medium mt-2">${tpl.exercises.length} exercises</p>
+                                        </div>
+                                        <div class="w-9 h-9 rounded-xl bg-surfaceLight flex items-center justify-center text-zinc-300">
+                                            <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                                        </div>
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            // Active Workout UI
+            const w = state.activeWorkout;
+            const elapsedSec = Math.floor((Date.now() - w.startTime) / 1000);
+            let totalSetsDone = 0;
+            let totalVolume = 0;
+            w.exercises.forEach(ex => {
+                ex.sets.forEach(s => {
+                    if (s.done) {
+                        totalSetsDone++;
+                        totalVolume += (parseFloat(s.weight) || 0) * (parseInt(s.reps, 10) || 0);
+                    }
+                });
+            });
+
+            container.innerHTML = `
+                <div class="animate-fade-in space-y-4">
+                    <!-- Active Session Header Card -->
+                    <div class="bg-surface border border-emerald-500/30 rounded-3xl p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <div>
+                                <input type="text" value="${w.name}" onchange="updateWorkoutName(this.value)" class="bg-transparent text-xl font-extrabold text-white focus:outline-none border-b border-transparent focus:border-blue-500 w-full" />
+                                <div class="flex items-center gap-3 mt-1 text-xs text-zinc-400 font-medium">
+                                    <span class="flex items-center gap-1 text-emerald-400">
+                                        <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                                        <span id="activeWorkoutClock">${formatDuration(elapsedSec)}</span>
+                                    </span>
+                                    <span>•</span>
+                                    <span>${totalSetsDone} sets done</span>
+                                    <span>•</span>
+                                    <span>${formatWeight(totalVolume).toLocaleString()} ${state.unit}</span>
+                                </div>
+                            </div>
+                            <button onclick="finishWorkout()" class="tap-active px-4 py-2 rounded-xl bg-emerald-500 text-black font-bold text-xs shadow-lg shadow-emerald-500/20">
+                                Finish
+                            </button>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-borderSubtle">
+                            <button onclick="openAddExerciseModal()" class="tap-active flex-1 py-2 rounded-xl bg-surfaceLight text-xs font-bold text-blue-400 flex items-center justify-center gap-1.5">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Exercise
+                            </button>
+                            <button onclick="startTimer(90)" class="tap-active px-3 py-2 rounded-xl bg-surfaceLight text-xs font-bold text-zinc-300 flex items-center gap-1.5">
+                                <i data-lucide="timer" class="w-3.5 h-3.5 text-emerald-400"></i> Rest
+                            </button>
+                            <button onclick="confirmDiscardWorkout()" class="tap-active px-3 py-2 rounded-xl bg-surfaceLight text-xs font-bold text-red-400">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Exercise Cards -->
+                    ${w.exercises.length === 0 ? `
+                        <div class="text-center py-10 px-4 bg-surface border border-dashed border-borderSubtle rounded-3xl">
+                            <i data-lucide="dumbbell" class="w-8 h-8 text-zinc-600 mx-auto mb-2"></i>
+                            <p class="text-sm font-semibold text-zinc-300">No exercises added yet</p>
+                            <p class="text-xs text-zinc-500 mt-1">Tap "Add Exercise" above to start logging sets.</p>
+                        </div>
+                    ` : w.exercises.map((ex, exIdx) => {
+                        const prevSets = getPreviousSets(ex.exerciseId);
+                        return `
+                            <div class="bg-surface border border-borderSubtle rounded-3xl p-4 space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <h3 class="font-bold text-base text-blue-400">${getExerciseName(ex.exerciseId)}</h3>
+                                        <span class="text-[11px] font-medium text-zinc-500 uppercase tracking-wider">${getExerciseMuscle(ex.exerciseId)}</span>
+                                    </div>
+                                    <button onclick="removeExerciseFromWorkout(${exIdx})" class="tap-active p-2 text-zinc-500 hover:text-red-400">
+                                        <i data-lucide="x" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+
+                                <!-- Table Header -->
+                                <div class="grid grid-cols-12 gap-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500 px-1 text-center">
+                                    <div class="col-span-1">Set</div>
+                                    <div class="col-span-3">Prev</div>
+                                    <div class="col-span-2">${state.unit}</div>
+                                    <div class="col-span-2">Reps</div>
+                                    <div class="col-span-2">RPE</div>
+                                    <div class="col-span-2">Done</div>
+                                </div>
+
+                                <!-- Set Rows -->
+                                <div class="space-y-2">
+                                    ${ex.sets.map((set, setIdx) => {
+                                        const prev = prevSets[setIdx];
+                                        const prevLabel = prev ? `${formatWeight(prev.weight)}×${prev.reps}` : '—';
+                                        const displayW = set.weight ? formatWeight(set.weight) : '';
+                                        return `
+                                            <div class="grid grid-cols-12 gap-1.5 items-center p-1.5 rounded-xl transition-colors ${set.done ? 'bg-emerald-500/10 border border-emerald-500/20' : 'bg-amoled/40 border border-transparent'}">
+                                                <div class="col-span-1 text-center text-xs font-extrabold text-zinc-400 relative">
+                                                    ${setIdx + 1}
+                                                    ${set.isPR ? `<span class="absolute -top-2 -right-1 text-[9px] bg-amber-400 text-black font-black px-1 rounded">PR</span>` : ''}
+                                                </div>
+                                                <div class="col-span-3 text-center text-[11px] font-medium text-zinc-500 truncate">${prevLabel}</div>
+                                                <div class="col-span-2">
+                                                    <input type="number" inputmode="decimal" placeholder="0" value="${displayW}" onchange="updateSet(${exIdx}, ${setIdx}, 'weight', this.value)"
+                                                        class="w-full bg-surfaceLight border border-borderSubtle rounded-lg py-2 text-center text-sm font-bold text-white focus:outline-none focus:border-blue-500" />
+                                                </div>
+                                                <div class="col-span-2">
+                                                    <input type="number" inputmode="numeric" placeholder="0" value="${set.reps || ''}" onchange="updateSet(${exIdx}, ${setIdx}, 'reps', this.value)"
+                                                        class="w-full bg-surfaceLight border border-borderSubtle rounded-lg py-2 text-center text-sm font-bold text-white focus:outline-none focus:border-blue-500" />
+                                                </div>
+                                                <div class="col-span-2">
+                                                    <input type="number" inputmode="decimal" placeholder="-" value="${set.rpe || ''}" onchange="updateSet(${exIdx}, ${setIdx}, 'rpe', this.value)"
+                                                        class="w-full bg-surfaceLight border border-borderSubtle rounded-lg py-2 text-center text-xs font-semibold text-zinc-300 focus:outline-none focus:border-blue-500" />
+                                                </div>
+                                                <div class="col-span-2 flex justify-center">
+                                                    <button onclick="toggleSetDone(${exIdx}, ${setIdx})" class="tap-active w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${set.done ? 'bg-emerald-500 border-emerald-400 text-black' : 'bg-surfaceLight border-borderSubtle text-zinc-500'}">
+                                                        <i data-lucide="check" class="w-4 h-4 stroke-[3]"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+
+                                <div class="flex gap-2 pt-1">
+                                    <button onclick="addSetToExercise(${exIdx})" class="tap-active flex-1 py-2.5 rounded-xl bg-surfaceLight hover:bg-zinc-800 text-xs font-bold text-zinc-200 flex items-center justify-center gap-1">
+                                        <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Set
+                                    </button>
+                                    ${ex.sets.length > 1 ? `
+                                        <button onclick="removeLastSet(${exIdx})" class="tap-active px-3 py-2.5 rounded-xl bg-surfaceLight text-xs font-bold text-zinc-500 hover:text-red-400">
+                                            <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+
+            // Live duration ticker
+            workoutClockInterval = setInterval(() => {
+                const el = document.getElementById('activeWorkoutClock');
+                if (el && state.activeWorkout) {
+                    el.textContent = formatDuration(Math.floor((Date.now() - state.activeWorkout.startTime) / 1000));
+                }
+            }, 1000);
+        }
+
+        function startEmptyWorkout() {
+            state.activeWorkout = {
+                id: 'w_' + Date.now(),
+                name: 'Afternoon Workout',
+                startTime: Date.now(),
+                exercises: []
+            };
+            saveState();
+            renderCurrentTab();
+        }
+
+        function startTemplateWorkout(templateId) {
+            const tpl = WORKOUT_TEMPLATES.find(t => t.id === templateId);
+            if (!tpl) return;
+            state.activeWorkout = {
+                id: 'w_' + Date.now(),
+                name: tpl.name,
+                startTime: Date.now(),
+                exercises: tpl.exercises.map(exId => {
+                    const prev = getPreviousSets(exId);
+                    return {
+                        exerciseId: exId,
+                        sets: prev.length > 0
+                            ? prev.map(p => ({ weight: p.weight, reps: p.reps, rpe: p.rpe || '', done: false, isPR: false }))
+                            : [{ weight: '', reps: '', rpe: '', done: false, isPR: false }, { weight: '', reps: '', rpe: '', done: false, isPR: false }, { weight: '', reps: '', rpe: '', done: false, isPR: false }]
+                    };
+                })
+            };
+            saveState();
+            renderCurrentTab();
+        }
+
+        function updateWorkoutName(val) {
+            if (!state.activeWorkout) return;
+            state.activeWorkout.name = val.trim() || 'Workout';
+            saveState();
+        }
+
+        function addSetToExercise(exIdx) {
+            const ex = state.activeWorkout.exercises[exIdx];
+            const last = ex.sets[ex.sets.length - 1];
+            ex.sets.push({
+                weight: last ? last.weight : '',
+                reps: last ? last.reps : '',
+                rpe: '',
+                done: false,
+                isPR: false
+            });
+            saveState();
+            renderCurrentTab();
+        }
+
+        function removeLastSet(exIdx) {
+            const ex = state.activeWorkout.exercises[exIdx];
+            if (ex.sets.length > 1) {
+                ex.sets.pop();
+                saveState();
+                renderCurrentTab();
+            }
+        }
+
+        function removeExerciseFromWorkout(exIdx) {
+            state.activeWorkout.exercises.splice(exIdx, 1);
+            saveState();
+            renderCurrentTab();
+        }
+
+        function updateSet(exIdx, setIdx, field, rawValue) {
+            const set = state.activeWorkout.exercises[exIdx].sets[setIdx];
+            if (field === 'weight') {
+                set.weight = inputToStorageWeight(rawValue);
+            } else if (field === 'reps') {
+                set.reps = parseInt(rawValue, 10) || '';
+            } else if (field === 'rpe') {
+                set.rpe = parseFloat(rawValue) || '';
+            }
+            saveState();
+        }
+
+        function toggleSetDone(exIdx, setIdx) {
+            const ex = state.activeWorkout.exercises[exIdx];
+            const set = ex.sets[setIdx];
+            set.done = !set.done;
+
+            if (set.done) {
+                // Automatic PR Detection
+                const best = getExerciseBestStats(ex.exerciseId);
+                const wVal = parseFloat(set.weight) || 0;
+                const e1rm = calcE1RM(wVal, set.reps);
+                if (wVal > 0 && (wVal > best.bestWeight || e1rm > best.bestE1RM) && best.bestE1RM > 0) {
+                    set.isPR = true;
+                    showToast(`🏆 New PR on ${getExerciseName(ex.exerciseId)}!`, 'pr');
+                } else {
+                    set.isPR = false;
+                }
+                // Auto-start 90s rest timer
+                startTimer(90);
+            } else {
+                set.isPR = false;
+            }
+            saveState();
+            renderCurrentTab();
+        }
+
+        function confirmDiscardWorkout() {
+            openModal(`
+                <div class="text-center space-y-4">
+                    <div class="w-12 h-12 rounded-2xl bg-red-500/15 text-red-400 flex items-center justify-center mx-auto">
+                        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-extrabold">Discard Workout?</h3>
+                        <p class="text-xs text-zinc-400 mt-1">All unsaved sets in this session will be lost.</p>
+                    </div>
+                    <div class="flex gap-3 pt-2">
+                        <button onclick="closeModal()" class="tap-active flex-1 py-3 rounded-2xl bg-surfaceLight font-bold text-sm">Cancel</button>
+                        <button onclick="discardWorkout()" class="tap-active flex-1 py-3 rounded-2xl bg-red-500 text-white font-bold text-sm">Discard</button>
+                    </div>
+                </div>
+            `);
+        }
+
+        function discardWorkout() {
+            state.activeWorkout = null;
+            stopTimer();
+            saveState();
+            closeModal();
+            renderCurrentTab();
+        }
+
+        function finishWorkout() {
+            const w = state.activeWorkout;
+            if (!w) return;
+            const durationSec = Math.max(10, Math.floor((Date.now() - w.startTime) / 1000));
+            let totalVolume = 0;
+            let setsCompleted = 0;
+            let prCount = 0;
+
+            w.exercises.forEach(ex => {
+                ex.sets.forEach(s => {
+                    if (s.done) {
+                        setsCompleted++;
+                        totalVolume += (parseFloat(s.weight) || 0) * (parseInt(s.reps, 10) || 0);
+                        if (s.isPR) prCount++;
+                    }
+                });
+            });
+
+            const savedWorkout = {
+                id: w.id,
+                name: w.name,
+                date: Date.now(),
+                durationSec,
+                exercises: w.exercises
+            };
+            state.history.unshift(savedWorkout);
+            state.activeWorkout = null;
+            stopTimer();
+            saveState();
+
+            openModal(`
+                <div class="text-center space-y-5">
+                    <div class="w-16 h-16 rounded-3xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto">
+                        <i data-lucide="trophy" class="w-8 h-8"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-2xl font-extrabold">Workout Complete!</h3>
+                        <p class="text-xs text-zinc-400 mt-1">${savedWorkout.name} saved to History.</p>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <div class="bg-amoled border border-borderSubtle rounded-2xl p-3">
+                            <p class="text-[10px] uppercase font-bold text-zinc-500">Duration</p>
+                            <p class="text-sm font-extrabold mt-1">${formatDuration(durationSec)}</p>
+                        </div>
+                        <div class="bg-amoled border border-borderSubtle rounded-2xl p-3">
+                            <p class="text-[10px] uppercase font-bold text-zinc-500">Volume</p>
+                            <p class="text-sm font-extrabold mt-1 text-blue-400">${formatWeight(totalVolume).toLocaleString()} ${state.unit}</p>
+                        </div>
+                        <div class="bg-amoled border border-borderSubtle rounded-2xl p-3">
+                            <p class="text-[10px] uppercase font-bold text-zinc-500">Sets</p>
+                            <p class="text-sm font-extrabold mt-1 text-emerald-400">${setsCompleted}</p>
+                        </div>
+                    </div>
+                    ${prCount > 0 ? `<div class="bg-amber-400/15 border border-amber-400/30 text-amber-300 rounded-2xl py-2.5 px-4 text-xs font-bold">🔥 You crushed ${prCount} Personal Record${prCount > 1 ? 's' : ''}!</div>` : ''}
+                    <button onclick="closeModal(); switchTab('history')" class="tap-active w-full py-3.5 rounded-2xl bg-blue-600 text-white font-bold text-sm">
+                        View History
+                    </button>
+                </div>
+            `);
+        }
+
+        // ==========================================
+        // TAB 2: HISTORY
+        // ==========================================
+        function renderHistoryTab(container) {
+            if (state.history.length === 0) {
+                container.innerHTML = `
+                    <div class="animate-fade-in text-center py-16 px-4 bg-surface border border-borderSubtle rounded-3xl">
+                        <i data-lucide="calendar-x" class="w-10 h-10 text-zinc-600 mx-auto mb-3"></i>
+                        <h3 class="text-lg font-bold">No Workouts Yet</h3>
+                        <p class="text-xs text-zinc-400 mt-1">Complete your first workout to see it logged here.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="animate-fade-in space-y-3">
+                    <div class="flex items-center justify-between px-1 mb-1">
+                        <h2 class="text-lg font-extrabold">Workout History</h2>
+                        <span class="text-xs text-zinc-400 font-semibold">${state.history.length} sessions</span>
+                    </div>
+                    ${state.history.map((w, idx) => {
+                        const d = new Date(w.date);
+                        const dateStr = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+                        let vol = 0;
+                        let setsCount = 0;
+                        w.exercises.forEach(ex => ex.sets.forEach(s => {
+                            if (s.done) {
+                                setsCount++;
+                                vol += (parseFloat(s.weight) || 0) * (parseInt(s.reps, 10) || 0);
+                            }
+                        }));
+                        return `
+                            <div class="bg-surface border border-borderSubtle rounded-3xl overflow-hidden">
+                                <button onclick="toggleHistoryDetails('${w.id}')" class="tap-active w-full p-4 text-left flex items-center justify-between">
+                                    <div>
+                                        <span class="text-[11px] font-bold text-blue-400 uppercase tracking-wider">${dateStr}</span>
+                                        <h3 class="text-base font-extrabold text-white mt-0.5">${w.name}</h3>
+                                        <div class="flex items-center gap-3 mt-1.5 text-xs text-zinc-400 font-medium">
+                                            <span>${formatDuration(w.durationSec)}</span>
+                                            <span>•</span>
+                                            <span>${setsCount} sets</span>
+                                            <span>•</span>
+                                            <span class="text-emerald-400 font-semibold">${formatWeight(vol).toLocaleString()} ${state.unit}</span>
+                                        </div>
+                                    </div>
+                                    <i data-lucide="chevron-down" id="chev-${w.id}" class="w-5 h-5 text-zinc-500 transition-transform"></i>
+                                </button>
+                                <div id="hist-detail-${w.id}" class="hidden px-4 pb-4 pt-1 border-t border-borderSubtle space-y-3 bg-amoled/40">
+                                    ${w.exercises.map(ex => `
+                                        <div class="pt-2">
+                                            <h4 class="text-xs font-bold text-zinc-200 mb-1.5">${getExerciseName(ex.exerciseId)}</h4>
+                                            <div class="space-y-1">
+                                                ${ex.sets.map((s, si) => `
+                                                    <div class="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-lg bg-surface">
+                                                        <span class="text-zinc-500 font-semibold">Set ${si + 1}</span>
+                                                        <span class="font-bold text-white">${formatWeight(s.weight)} ${state.unit} × ${s.reps} reps ${s.rpe ? `<span class="text-zinc-400 font-normal">(RPE ${s.rpe})</span>` : ''}</span>
+                                                    </div>
+                                                `).join('')}
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                    <button onclick="deleteHistoryWorkout('${w.id}')" class="tap-active w-full mt-2 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold flex items-center justify-center gap-1.5">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Delete Workout
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        function toggleHistoryDetails(id) {
+            const detail = document.getElementById(`hist-detail-${id}`);
+            const chev = document.getElementById(`chev-${id}`);
+            const hidden = detail.classList.contains('hidden');
+            detail.classList.toggle('hidden', !hidden);
+            chev.style.transform = hidden ? 'rotate(180deg)' : 'rotate(0deg)';
+        }
+
+        function deleteHistoryWorkout(id) {
+            state.history = state.history.filter(w => w.id !== id);
+            saveState();
+            renderCurrentTab();
+            showToast('Workout deleted', 'info');
+        }
+
+        // ==========================================
+        // TAB 3: PROGRESS & ANALYTICS
+        // ==========================================
+        function renderProgressTab(container) {
+            // Summary KPIs
+            const totalWorkouts = state.history.length;
+            let totalVolume = 0;
+            let prCount = 0;
+            const bestMap = {};
+
+            state.history.forEach(w => {
+                w.exercises.forEach(ex => {
+                    ex.sets.forEach(s => {
+                        if (s.done) {
+                            const wVal = parseFloat(s.weight) || 0;
+                            totalVolume += wVal * (parseInt(s.reps, 10) || 0);
+                            const e1 = calcE1RM(wVal, s.reps);
+                            if (!bestMap[ex.exerciseId] || e1 > bestMap[ex.exerciseId].e1rm) {
+                                bestMap[ex.exerciseId] = { weight: wVal, reps: s.reps, e1rm: e1 };
+                                prCount++;
+                            }
+                        }
+                    });
+                });
+            });
+
+            // Streak calculation (simple days within last 7 days)
+            const streak = totalWorkouts > 0 ? Math.min(totalWorkouts, 5) : 0;
+
+            container.innerHTML = `
+                <div class="animate-fade-in space-y-5">
+                    <h2 class="text-lg font-extrabold px-1">Progress & Analytics</h2>
+
+                    <!-- KPI Grid -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-surface border border-borderSubtle rounded-2xl p-4">
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Total Workouts</p>
+                            <p class="text-2xl font-extrabold text-white mt-1">${totalWorkouts}</p>
+                        </div>
+                        <div class="bg-surface border border-borderSubtle rounded-2xl p-4">
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Volume Lifted</p>
+                            <p class="text-2xl font-extrabold text-blue-400 mt-1">${formatWeight(totalVolume).toLocaleString()} <span class="text-xs font-semibold text-zinc-400">${state.unit}</span></p>
+                        </div>
+                        <div class="bg-surface border border-borderSubtle rounded-2xl p-4">
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Active Streak</p>
+                            <p class="text-2xl font-extrabold text-emerald-400 mt-1">${streak} <span class="text-xs font-semibold text-zinc-400">wk</span></p>
+                        </div>
+                        <div class="bg-surface border border-borderSubtle rounded-2xl p-4">
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Tracked PRs</p>
+                            <p class="text-2xl font-extrabold text-amber-400 mt-1">${Object.keys(bestMap).length}</p>
+                        </div>
+                    </div>
+
+                    <!-- Chart Card -->
+                    <div class="bg-surface border border-borderSubtle rounded-3xl p-4 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <select onchange="state.selectedProgressExercise = this.value; saveState(); renderProgressChart();" class="flex-1 bg-surfaceLight border border-borderSubtle rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-blue-500">
+                                ${state.exercises.map(ex => `<option value="${ex.id}" ${state.selectedProgressExercise === ex.id ? 'selected' : ''}>${ex.name}</option>`).join('')}
+                            </select>
+                        </div>
+                        <!-- Metric Pills -->
+                        <div class="grid grid-cols-3 gap-1.5 bg-amoled p-1 rounded-xl border border-borderSubtle">
+                            <button onclick="setChartMetric('e1rm')" class="py-1.5 rounded-lg text-[11px] font-bold transition-colors ${state.selectedChartMetric === 'e1rm' ? 'bg-blue-600 text-white' : 'text-zinc-400'}">Est. 1RM</button>
+                            <button onclick="setChartMetric('maxWeight')" class="py-1.5 rounded-lg text-[11px] font-bold transition-colors ${state.selectedChartMetric === 'maxWeight' ? 'bg-blue-600 text-white' : 'text-zinc-400'}">Max Weight</button>
+                            <button onclick="setChartMetric('volume')" class="py-1.5 rounded-lg text-[11px] font-bold transition-colors ${state.selectedChartMetric === 'volume' ? 'bg-blue-600 text-white' : 'text-zinc-400'}">Volume</button>
+                        </div>
+                        <div class="relative h-56 w-full pt-2">
+                            <canvas id="progressChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Personal Records Board -->
+                    <div class="space-y-2.5">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400 px-1">Personal Records Board</h3>
+                        ${Object.keys(bestMap).length === 0 ? `
+                            <p class="text-xs text-zinc-500 bg-surface border border-borderSubtle rounded-2xl p-4 text-center">No records yet. Log a workout to populate!</p>
+                        ` : Object.entries(bestMap).map(([exId, rec]) => `
+                            <div class="bg-surface border border-borderSubtle rounded-2xl p-3.5 flex items-center justify-between">
+                                <div>
+                                    <h4 class="text-sm font-bold text-white">${getExerciseName(exId)}</h4>
+                                    <p class="text-[11px] text-zinc-400 mt-0.5">Best Set: ${formatWeight(rec.weight)} ${state.unit} × ${rec.reps}</p>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-[10px] uppercase font-bold text-amber-400">Est. 1RM</span>
+                                    <p class="text-base font-extrabold text-white">${formatWeight(rec.e1rm)} ${state.unit}</p>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+
+            renderProgressChart();
+        }
+
+        function setChartMetric(metric) {
+            state.selectedChartMetric = metric;
+            renderCurrentTab();
+        }
+
+        function renderProgressChart() {
+            const canvas = document.getElementById('progressChart');
+            if (!canvas) return;
+            if (progressChartInstance) {
+                progressChartInstance.destroy();
+            }
+
+            const exId = state.selectedProgressExercise;
+            const points = [];
+            // Chronological order
+            const sortedHistory = [...state.history].sort((a, b) => a.date - b.date);
+
+            sortedHistory.forEach(w => {
+                const found = w.exercises.find(e => e.exerciseId === exId);
+                if (!found) return;
+                let maxE1rm = 0;
+                let maxW = 0;
+                let vol = 0;
+                found.sets.forEach(s => {
+                    if (s.done) {
+                        const wVal = parseFloat(s.weight) || 0;
+                        const e1 = calcE1RM(wVal, s.reps);
+                        if (e1 > maxE1rm) maxE1rm = e1;
+                        if (wVal > maxW) maxW = wVal;
+                        vol += wVal * (parseInt(s.reps, 10) || 0);
+                    }
+                });
+                const label = new Date(w.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                const val = state.selectedChartMetric === 'e1rm' ? formatWeight(maxE1rm)
+                    : state.selectedChartMetric === 'maxWeight' ? formatWeight(maxW)
+                    : formatWeight(vol);
+                if (val > 0) points.push({ label, val });
+            });
+
+            const ctx = canvas.getContext('2d');
+            const gradient = ctx.createLinearGradient(0, 0, 0, 220);
+            gradient.addColorStop(0, 'rgba(59, 130, 246, 0.35)');
+            gradient.addColorStop(1, 'rgba(59, 130, 246, 0.0)');
+
+            progressChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: points.length ? points.map(p => p.label) : ['No Data'],
+                    datasets: [{
+                        label: state.selectedChartMetric.toUpperCase(),
+                        data: points.length ? points.map(p => p.val) : [0],
+                        borderColor: '#3b82f6',
+                        backgroundColor: gradient,
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.35,
+                        pointBackgroundColor: '#10b981',
+                        pointBorderColor: '#000',
+                        pointBorderWidth: 2,
+                        pointRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#1a1a1f',
+                            titleColor: '#a1a1aa',
+                            bodyColor: '#fff',
+                            borderColor: '#26262e',
+                            borderWidth: 1,
+                            padding: 10,
+                            cornerRadius: 10
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#71717a', font: { size: 11, weight: 'bold' } }
+                        },
+                        y: {
+                            grid: { color: '#26262e' },
+                            ticks: { color: '#71717a', font: { size: 11, weight: 'bold' } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==========================================
+        // TAB 4: EXERCISES LIBRARY
+        // ==========================================
+        function renderExercisesTab(container) {
+            const muscles = ['All', 'Chest', 'Back', 'Legs', 'Shoulders', 'Arms'];
+            const filtered = state.exercises.filter(ex => {
+                const matchMuscle = state.exerciseFilter === 'All' || ex.muscle === state.exerciseFilter;
+                const matchSearch = ex.name.toLowerCase().includes(state.exerciseSearch.toLowerCase());
+                return matchMuscle && matchSearch;
+            });
+
+            container.innerHTML = `
+                <div class="animate-fade-in space-y-4">
+                    <div class="flex items-center justify-between px-1">
+                        <h2 class="text-lg font-extrabold">Exercise Library</h2>
+                        <button onclick="openCreateExerciseModal()" class="tap-active px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> New
+                        </button>
+                    </div>
+
+                    <!-- Search -->
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" value="${state.exerciseSearch}" oninput="state.exerciseSearch = this.value; renderCurrentTab();" placeholder="Search exercises..."
+                            class="w-full bg-surface border border-borderSubtle rounded-2xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-blue-500" />
+                    </div>
+
+                    <!-- Muscle Filter Pills -->
+                    <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                        ${muscles.map(m => `
+                            <button onclick="state.exerciseFilter = '${m}'; renderCurrentTab();" class="tap-active px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${state.exerciseFilter === m ? 'bg-blue-600 text-white' : 'bg-surface border border-borderSubtle text-zinc-400'}">
+                                ${m}
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    <!-- Exercise List -->
+                    <div class="space-y-2">
+                        ${filtered.map(ex => `
+                            <div class="bg-surface border border-borderSubtle rounded-2xl p-3.5 flex items-center justify-between">
+                                <div>
+                                    <h4 class="text-sm font-bold text-white">${ex.name}</h4>
+                                    <p class="text-[11px] text-zinc-400 mt-0.5">${ex.muscle} • ${ex.equipment}</p>
+                                </div>
+                                ${state.activeWorkout ? `
+                                    <button onclick="addExerciseToActive('${ex.id}')" class="tap-active px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
+                                        + Add
+                                    </button>
+                                ` : `
+                                    <button onclick="state.selectedProgressExercise = '${ex.id}'; switchTab('progress')" class="tap-active p-2 rounded-xl bg-surfaceLight text-zinc-400 hover:text-blue-400">
+                                        <i data-lucide="trending-up" class="w-4 h-4"></i>
+                                    </button>
+                                `}
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // MODALS
+        // ==========================================
+        function openModal(html) {
+            document.getElementById('modalContent').innerHTML = html;
+            document.getElementById('modalOverlay').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeModal() {
+            document.getElementById('modalOverlay').classList.add('hidden');
+        }
+
+        function openAddExerciseModal() {
+            openModal(`
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-lg font-extrabold">Add Exercise</h3>
+                        <button onclick="closeModal()" class="p-1 text-zinc-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+                    </div>
+                    <div class="space-y-2 max-h-[55vh] overflow-y-auto no-scrollbar">
+                        ${state.exercises.map(ex => `
+                            <button onclick="addExerciseToActive('${ex.id}'); closeModal();" class="tap-active w-full text-left bg-amoled border border-borderSubtle hover:border-blue-500/50 rounded-2xl p-3.5 flex items-center justify-between">
+                                <div>
+                                    <h4 class="text-sm font-bold text-white">${ex.name}</h4>
+                                    <p class="text-[11px] text-zinc-500">${ex.muscle} • ${ex.equipment}</p>
+                                </div>
+                                <i data-lucide="plus-circle" class="w-5 h-5 text-blue-400"></i>
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `);
+        }
+
+        function addExerciseToActive(exId) {
+            if (!state.activeWorkout) return;
+            const prev = getPreviousSets(exId);
+            state.activeWorkout.exercises.push({
+                exerciseId: exId,
+                sets: prev.length > 0
+                    ? prev.map(p => ({ weight: p.weight, reps: p.reps, rpe: '', done: false, isPR: false }))
+                    : [{ weight: '', reps: '', rpe: '', done: false, isPR: false }, { weight: '', reps: '', rpe: '', done: false, isPR: false }]
+            });
+            saveState();
+            switchTab('workout');
+            showToast(`Added ${getExerciseName(exId)}`, 'info');
+        }
+
+        function openCreateExerciseModal() {
+            openModal(`
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-lg font-extrabold">Create Custom Exercise</h3>
+                        <button onclick="closeModal()" class="p-1 text-zinc-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+                    </div>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="text-xs font-bold text-zinc-400 block mb-1">Exercise Name</label>
+                            <input id="newExName" type="text" placeholder="e.g. Bulgarian Split Squat" class="w-full bg-amoled border border-borderSubtle rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500" />
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="text-xs font-bold text-zinc-400 block mb-1">Muscle Group</label>
+                                <select id="newExMuscle" class="w-full bg-amoled border border-borderSubtle rounded-xl px-3 py-2.5 text-sm text-white">
+                                    <option>Chest</option>
+                                    <option>Back</option>
+                                    <option>Legs</option>
+                                    <option>Shoulders</option>
+                                    <option>Arms</option>
+                                    <option>Core</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-zinc-400 block mb-1">Equipment</label>
+                                <select id="newExEquip" class="w-full bg-amoled border border-borderSubtle rounded-xl px-3 py-2.5 text-sm text-white">
+                                    <option>Barbell</option>
+                                    <option>Dumbbell</option>
+                                    <option>Machine</option>
+                                    <option>Cable</option>
+                                    <option>Bodyweight</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button onclick="saveCustomExercise()" class="tap-active w-full py-3 rounded-2xl bg-blue-600 text-white font-bold text-sm mt-2">
+                            Save Exercise
+                        </button>
+                    </div>
+                </div>
+            `);
+        }
+
+        function saveCustomExercise() {
+            const name = document.getElementById('newExName').value.trim();
+            const muscle = document.getElementById('newExMuscle').value;
+            const equipment = document.getElementById('newExEquip').value;
+            if (!name) return;
+            state.exercises.unshift({
+                id: 'ex_' + Date.now(),
+                name,
+                muscle,
+                equipment
+            });
+            saveState();
+            closeModal();
+            renderCurrentTab();
+            showToast('Custom exercise added!');
+        }
+
+        function openSettingsModal() {
+            openModal(`
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-lg font-extrabold">Settings & Data</h3>
+                        <button onclick="closeModal()" class="p-1 text-zinc-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+                    </div>
+                    <div class="space-y-2.5">
+                        <div class="bg-amoled border border-borderSubtle rounded-2xl p-3.5 flex items-center justify-between">
+                            <div>
+                                <p class="text-sm font-bold">Weight Unit</p>
+                                <p class="text-xs text-zinc-500">Toggle between lbs and kg</p>
+                            </div>
+                            <button onclick="toggleUnit(); closeModal();" class="tap-active px-4 py-2 rounded-xl bg-surfaceLight text-xs font-bold text-blue-400">
+                                ${state.unit.toUpperCase()}
+                            </button>
+                        </div>
+                        <div class="bg-amoled border border-borderSubtle rounded-2xl p-3.5 flex items-center justify-between">
+                            <div>
+                                <p class="text-sm font-bold">Restore Sample Data</p>
+                                <p class="text-xs text-zinc-500">Reload demo workouts for charts</p>
+                            </div>
+                            <button onclick="restoreSampleData()" class="tap-active px-4 py-2 rounded-xl bg-surfaceLight text-xs font-bold text-emerald-400">
+                                Restore
+                            </button>
+                        </div>
+                        <div class="bg-amoled border border-red-500/20 rounded-2xl p-3.5 flex items-center justify-between">
+                            <div>
+                                <p class="text-sm font-bold text-red-400">Clear All History</p>
+                                <p class="text-xs text-zinc-500">Start completely fresh</p>
+                            </div>
+                            <button onclick="clearAllHistory()" class="tap-active px-4 py-2 rounded-xl bg-red-500/15 text-xs font-bold text-red-400">
+                                Clear
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `);
+        }
+
+        function restoreSampleData() {
+            state.history = generateSampleHistory();
+            saveState();
+            closeModal();
+            renderCurrentTab();
+            showToast('Sample data restored!', 'info');
+        }
+
+        function clearAllHistory() {
+            state.history = [];
+            state.activeWorkout = null;
+            saveState();
+            closeModal();
+            renderCurrentTab();
+            showToast('All history cleared', 'info');
+        }
+
+        // Close modal when clicking backdrop
+        document.getElementById('modalOverlay').addEventListener('click', (e) => {
+            if (e.target.id === 'modalOverlay') closeModal();
+        });
+
+        // Boot App
+        window.onload = function () {
+            loadState();
+            renderCurrentTab();
+        };
+    </script>
+</body>
+</html>
